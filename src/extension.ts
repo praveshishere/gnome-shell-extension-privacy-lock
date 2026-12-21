@@ -274,15 +274,20 @@ export default class PrivacyLockExtension extends Extension {
 
         // Plain container; the shield child is what actually covers the
         // screen and catches pointer events.
+        // Record each actor as soon as it exists, so _unlock() can still
+        // remove the overlay if a later step here throws.
         const overlayGroup = new Clutter.Actor({ reactive: true });
+        this._overlayGroup = overlayGroup;
         Main.layoutManager.uiGroup.add_child(overlayGroup);
 
         const shield = new LockShield(
             settings.get_string('tint-color'),
             settings.get_double('tint-opacity'));
+        this._shield = shield;
         overlayGroup.add_child(shield);
 
         const pinPrompt = new PinPrompt();
+        this._pinPrompt = pinPrompt;
         overlayGroup.add_child(pinPrompt);
         // Center after the actor has computed its natural size. With no
         // primary monitor (all outputs off) it stays at the stage origin.
@@ -298,9 +303,6 @@ export default class PrivacyLockExtension extends Extension {
         this._pinSubmitId = pinPrompt.connect(
             'submit', (_actor, pin) => this._onPinSubmit(pin));
 
-        this._overlayGroup = overlayGroup;
-        this._shield = shield;
-        this._pinPrompt = pinPrompt;
         return { overlayGroup, pinPrompt };
     }
 

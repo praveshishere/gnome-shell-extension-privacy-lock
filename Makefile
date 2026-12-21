@@ -4,21 +4,19 @@ SCHEMA = $(UUID)/schemas/org.gnome.shell.extensions.privacy-lock.gschema.xml
 BUILD_DIR = dist
 ZIP = $(UUID).shell-extension.zip
 
-SOURCES = $(wildcard src/*.ts)
-
 .PHONY: all build check schemas pack install uninstall enable disable clean distclean
 
 all: pack
 
-node_modules/.package-lock.json: package.json
-	npm install
+node_modules/.package-lock.json: package.json package-lock.json
+	npm ci
 
-# TypeScript sources in src/ compile to plain ES modules in dist/.
-$(BUILD_DIR)/extension.js: node_modules/.package-lock.json tsconfig.json $(SOURCES)
+# TypeScript sources in src/ compile to plain ES modules in dist/. Always
+# start from an empty dist/ so renamed or deleted sources can't leave stale
+# modules behind to be packed.
+build: node_modules/.package-lock.json
+	rm -rf $(BUILD_DIR)
 	npx tsc
-	@touch $@
-
-build: $(BUILD_DIR)/extension.js
 	cp $(UUID)/metadata.json $(BUILD_DIR)/
 
 # Type-check only. Replaces the old `make lint`: tsc catches syntax errors
