@@ -160,19 +160,21 @@ export class PinPrompt extends St.BoxLayout {
                 this.translation_x = startX;
                 return;
             }
+            // Advance first: with animations disabled, ease() calls
+            // onComplete before it returns.
+            const offset = offsets[i++];
             // Keep the snake_case name. ease() finds the running transition
             // by mapping "_" to "-", so the camelCase spelling the typings
             // suggest would never match and the shake would not animate.
             // Passing a variable rather than a literal skips TypeScript's
             // excess-property check for that one key.
             const params = {
-                translation_x: startX + offsets[i],
+                translation_x: startX + offset,
                 duration: 45,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: step,
             };
             this.ease(params);
-            i++;
         };
         step();
     }

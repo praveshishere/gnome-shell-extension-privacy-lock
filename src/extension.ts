@@ -46,6 +46,7 @@ export default class PrivacyLockExtension extends Extension {
     private _shield: LockShield | null = null;
     private _pinPrompt: PinPrompt | null = null;
     private _pinSubmitId = 0;
+    private _monitorsChangedId = 0;
     private _grab: Clutter.Grab | null = null;
     private _failCount = 0;
     private _lockoutTimeoutId = 0;
@@ -60,6 +61,7 @@ export default class PrivacyLockExtension extends Extension {
         this._shield = null;
         this._pinPrompt = null;
         this._pinSubmitId = 0;
+        this._monitorsChangedId = 0;
         this._grab = null;
         this._failCount = 0;
         this._lockoutTimeoutId = 0;
@@ -224,10 +226,9 @@ export default class PrivacyLockExtension extends Extension {
 
         this._idleWatchId = this._idleMonitor.add_idle_watch(
             delayMs,
-            () => {
-                this._idleWatchId = 0;
-                this._lock();
-            });
+            // Keep _idleWatchId: Mutter re-arms an idle watch after it fires,
+            // so it stays live until _disarmIdleWatch() removes it.
+            () => this._lock());
     }
 
     private _disarmIdleWatch(): void {
@@ -255,9 +256,17 @@ export default class PrivacyLockExtension extends Extension {
         // stays visible — there is nothing to capture or mirror.
         const { overlayGroup, pinPrompt } = this._buildOverlay();
 
-        this._grab = Main.pushModal(overlayGroup,
+        const grab = Main.pushModal(overlayGroup,
             { actionMode: Shell.ActionMode.NONE });
-        if (!this._grab) {
+        this._grab = grab;
+        // pushModal() returns a grab even when the seat could not be grabbed.
+        // GNOME 50 removed get_seat_state() along with X11 sessions, the only
+        // place that could happen, so the GNOME 51 typings lack both names.
+        const legacyGrab = grab as unknown as { get_seat_state?: () => number };
+        const { GrabState } = Clutter as unknown as { GrabState: { KEYBOARD: number } };
+        const hasKeyboard = !legacyGrab.get_seat_state ||
+            (legacyGrab.get_seat_state() & GrabState.KEYBOARD) !== 0;
+        if (!hasKeyboard) {
             // Without a grab the overlay would swallow the screen while
             // refusing input, so tear it down instead of trapping the session.
             logError(new Error('privacy-lock: could not grab input; not locking'));
@@ -289,21 +298,32 @@ export default class PrivacyLockExtension extends Extension {
         const pinPrompt = new PinPrompt();
         this._pinPrompt = pinPrompt;
         overlayGroup.add_child(pinPrompt);
-        // Center after the actor has computed its natural size. With no
-        // primary monitor (all outputs off) it stays at the stage origin.
-        const primary = Main.layoutManager.primaryMonitor;
-        if (primary) {
-            const [, natWidth] = pinPrompt.get_preferred_width(-1);
-            const [, natHeight] = pinPrompt.get_preferred_height(-1);
-            pinPrompt.set_position(
-                primary.x + Math.floor((primary.width - natWidth) / 2),
-                primary.y + Math.floor((primary.height - natHeight) / 2));
-        }
+        this._centerPinPrompt(pinPrompt);
+        // The typings declare this signal but leave it out of connect().
+        const layoutManager = Main.layoutManager as unknown as {
+            connect(signal: 'monitors-changed', callback: () => void): number;
+        };
+        this._monitorsChangedId = layoutManager.connect(
+            'monitors-changed', () => this._centerPinPrompt(pinPrompt));
 
         this._pinSubmitId = pinPrompt.connect(
             'submit', (_actor, pin) => this._onPinSubmit(pin));
 
         return { overlayGroup, pinPrompt };
+    }
+
+    private _centerPinPrompt(pinPrompt: PinPrompt): void {
+        // With no primary monitor (all outputs off) leave the card where it
+        // is; monitors-changed fires again when one comes back.
+        const primary = Main.layoutManager.primaryMonitor;
+        if (!primary)
+            return;
+
+        const [, natWidth] = pinPrompt.get_preferred_width(-1);
+        const [, natHeight] = pinPrompt.get_preferred_height(-1);
+        pinPrompt.set_position(
+            primary.x + Math.floor((primary.width - natWidth) / 2),
+            primary.y + Math.floor((primary.height - natHeight) / 2));
     }
 
     private _unlock(): void {
@@ -316,6 +336,10 @@ export default class PrivacyLockExtension extends Extension {
         if (this._lockoutTimeoutId) {
             GLib.source_remove(this._lockoutTimeoutId);
             this._lockoutTimeoutId = 0;
+        }
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = 0;
         }
         if (this._pinPrompt && this._pinSubmitId) {
             this._pinPrompt.disconnect(this._pinSubmitId);
