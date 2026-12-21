@@ -32,8 +32,7 @@ session.
 
 ### From a release
 
-The v1.0.0 release only declares support for GNOME 46. On GNOME 47 or later,
-[install from source](#from-source) until a newer release is out.
+Use v1.1.0 or later on GNOME 47 to 51; v1.0.0 only supports GNOME 46.
 
 Download `privacy-lock@praveshishere.github.io.shell-extension.zip`
 from the [releases page](https://github.com/praveshishere/gnome-shell-extension-privacy-lock/releases),

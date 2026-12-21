@@ -5,5 +5,5 @@
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "url": "https://github.com/praveshishere/gnome-shell-extension-privacy-lock",
   "settings-schema": "org.gnome.shell.extensions.privacy-lock",
-  "version-name": "1.0.0"
+  "version-name": "1.1.0"
 }
