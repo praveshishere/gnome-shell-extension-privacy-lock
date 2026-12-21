@@ -24,7 +24,7 @@ boundary, not a bug in this tool. **Keep GNOME's real lock screen (`Super+L`,
 PAM-backed) as your actual security boundary.** Use this extension only as a
 quick "looks busy, blocks fumbling" cover for short desk-away moments.
 
-It is also Wayland/GNOME-Shell-46-specific. It will not work under KDE,
+It is also Wayland/GNOME-Shell-specific (GNOME 46 to 51). It will not work under KDE,
 Sway, or other compositors, and has not been tested under an X11 GNOME
 session.
 

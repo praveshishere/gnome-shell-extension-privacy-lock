@@ -68,12 +68,18 @@ export const PinPrompt = GObject.registerClass({
 }, class PinPrompt extends St.BoxLayout {
     _init() {
         super._init({
-            vertical: true,
             style_class: 'privacy-lock-pin-box',
             style: 'background-color: rgba(0,0,0,0.75); border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; padding: 32px; spacing: 14px;',
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
+
+        // GNOME 48 added `orientation` and deprecated `vertical`; GNOME 51
+        // removed `vertical`. Feature-detect so the same code runs on 46-51.
+        if ('orientation' in this)
+            this.orientation = Clutter.Orientation.VERTICAL;
+        else
+            this.vertical = true;
 
         this._label = new St.Label({
             text: 'Enter PIN to unlock',
