@@ -53,15 +53,18 @@ not in memory until the next login.
 
 ### From source
 
+Building needs Node.js and npm (for the TypeScript compiler) plus
+`gnome-extensions` and `glib-compile-schemas`, which ship with GNOME Shell.
+
 ```bash
 git clone https://github.com/praveshishere/gnome-shell-extension-privacy-lock.git
 cd gnome-shell-extension-privacy-lock
-make install     # packs the zip and installs it
+make install     # installs npm deps, compiles src/*.ts, packs and installs
 ```
 
 Then log out, log back in, and `make enable`. Other targets: `make pack`
-(build the zip only), `make lint` (syntax-check the sources), `make disable`,
-`make uninstall`.
+(build the zip only), `make check` (type-check the sources), `make clean`,
+`make disable`, `make uninstall`.
 
 **Enabling this makes it load automatically on every future login**, the
 same as any other GNOME Shell extension — there's no separate autostart
@@ -70,8 +73,16 @@ and idle watch are live every session until you explicitly disable it.
 
 ## Hacking on it
 
+The sources are TypeScript in `src/`, typed with the
+[`@girs`](https://github.com/gjsify/ts-for-gir) bindings for GJS and GNOME
+Shell, so an LSP-aware editor gives completion and type errors for the
+`gi://` and `resource:///` imports. `tsc` compiles them to plain ES modules in
+`dist/`, and `make pack` zips `dist/` together with `metadata.json` and the
+schema from `privacy-lock@praveshishere.github.io/`. Edit the `.ts` files, not
+the generated `.js` in `dist/`.
+
 The module-caching rule above applies to every edit, not just installs. This
-is *not* enough after changing a `.js` file:
+is *not* enough after changing a source file and reinstalling:
 
 ```bash
 gnome-extensions disable privacy-lock@praveshishere.github.io

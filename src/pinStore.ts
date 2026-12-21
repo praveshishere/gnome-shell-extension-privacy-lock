@@ -22,7 +22,7 @@ const FORMAT_VERSION = 'v2';
 // frame hitch in gnome-shell, not a background thread.
 const ITERATIONS = 50000;
 
-function _stretch(salt, pin, iterations) {
+function _stretch(salt: string, pin: string, iterations: number): string {
     const encoder = new TextEncoder();
     let digest = `${salt}:${pin}`;
     for (let i = 0; i < iterations; i++) {
@@ -38,7 +38,7 @@ function _stretch(salt, pin, iterations) {
  * leading characters were correct. Both inputs are fixed-length hex digests
  * here, so length never differs in practice, but guard anyway.
  */
-function _constantTimeEquals(a, b) {
+function _constantTimeEquals(a: string, b: string): boolean {
     if (a.length !== b.length)
         return false;
     let diff = 0;
@@ -47,7 +47,7 @@ function _constantTimeEquals(a, b) {
     return diff === 0;
 }
 
-function _randomSaltHex() {
+function _randomSaltHex(): string {
     // Draw from /dev/urandom rather than GLib.Rand, which is not
     // cryptographically strong.
     const file = Gio.File.new_for_path('/dev/urandom');
@@ -55,23 +55,25 @@ function _randomSaltHex() {
     const bytes = stream.read_bytes(SALT_BYTES, null);
     stream.close(null);
     const arr = bytes.get_data();
+    if (!arr || arr.length !== SALT_BYTES)
+        throw new Error('privacy-lock: could not read a salt from /dev/urandom');
     return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function _ensureConfigDir() {
+function _ensureConfigDir(): void {
     const dir = Gio.File.new_for_path(CONFIG_DIR);
     if (!dir.query_exists(null))
         GLib.mkdir_with_parents(CONFIG_DIR, 0o700);
 }
 
-function _restrictToOwner(path) {
+function _restrictToOwner(path: string): void {
     const file = Gio.File.new_for_path(path);
     const info = new Gio.FileInfo();
     info.set_attribute_uint32('unix::mode', 0o600);
     file.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
 }
 
-function _write(contents) {
+function _write(contents: string): void {
     _ensureConfigDir();
     const file = Gio.File.new_for_path(PIN_FILE);
     file.replace_contents(
@@ -86,7 +88,14 @@ function _write(contents) {
  * round. Legacy records still verify so an existing PIN keeps working; they
  * are rewritten in the new form on the next successful unlock.
  */
-function _parse(text) {
+interface PinRecord {
+    iterations: number;
+    salt: string;
+    hash: string;
+    legacy: boolean;
+}
+
+function _parse(text: string): PinRecord | null {
     const parts = text.trim().split(':');
     if (parts[0] === FORMAT_VERSION) {
         if (parts.length !== 4)
@@ -101,11 +110,11 @@ function _parse(text) {
     return null;
 }
 
-export function hasPin() {
+export function hasPin(): boolean {
     return GLib.file_test(PIN_FILE, GLib.FileTest.EXISTS);
 }
 
-export function setPin(pin) {
+export function setPin(pin: string): void {
     if (!pin || pin.length === 0)
         throw new Error('PIN must not be empty');
 
@@ -114,13 +123,13 @@ export function setPin(pin) {
     _write(`${FORMAT_VERSION}:${ITERATIONS}:${salt}:${hash}`);
 }
 
-export function clearPin() {
+export function clearPin(): void {
     const file = Gio.File.new_for_path(PIN_FILE);
     if (file.query_exists(null))
         file.delete(null);
 }
 
-export function verify(candidate) {
+export function verify(candidate: string | null | undefined): boolean {
     if (!hasPin())
         return false;
 
@@ -146,7 +155,7 @@ export function verify(candidate) {
         try {
             setPin(pin);
         } catch (e) {
-            logError(e, 'privacy-lock: could not upgrade stored PIN');
+            logError(e as object, 'privacy-lock: could not upgrade stored PIN');
         }
     }
 
@@ -154,7 +163,7 @@ export function verify(candidate) {
 }
 
 /** The original format: one SHA-256 over salt immediately followed by pin. */
-function _digestLegacy(salt, pin) {
+function _digestLegacy(salt: string, pin: string): string {
     const checksum = GLib.Checksum.new(GLib.ChecksumType.SHA256);
     checksum.update(new TextEncoder().encode(salt + pin));
     return checksum.get_string();

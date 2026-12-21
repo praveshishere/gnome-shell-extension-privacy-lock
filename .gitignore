@@ -3,3 +3,7 @@
 
 # Compiled GSettings schemas are a build artefact of glib-compile-schemas
 schemas/gschemas.compiled
+
+# TypeScript build output and dependencies
+dist/
+node_modules/

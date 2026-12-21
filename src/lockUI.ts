@@ -15,7 +15,7 @@ const FALLBACK_RGB = '237, 237, 237';
  * The colour and its alpha are separate settings, so they have to be
  * recombined here rather than stored as one CSS value.
  */
-function rgbTriplet(hex) {
+function rgbTriplet(hex: string | null | undefined): string {
     const match = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex?.trim() ?? '');
     if (!match)
         return FALLBACK_RGB;
@@ -42,10 +42,13 @@ function rgbTriplet(hex) {
  * BindConstraint so it keeps covering everything if the monitor layout
  * changes while locked.
  */
-export const LockShield = GObject.registerClass(
-class LockShield extends St.Widget {
-    _init(tintColor, tintOpacity) {
-        super._init({
+export class LockShield extends St.Widget {
+    static {
+        GObject.registerClass(this);
+    }
+
+    constructor(tintColor: string, tintOpacity: number) {
+        super({
             reactive: true,
             style: `background-color: rgba(${rgbTriplet(tintColor)}, ${tintOpacity});`,
         });
@@ -55,19 +58,47 @@ class LockShield extends St.Widget {
             coordinate: Clutter.BindCoordinate.ALL,
         }));
     }
-});
+}
 
 /**
  * The PIN entry card: label, password entry, error/lockout message.
  * Shown once, centered on the primary monitor.
  */
-export const PinPrompt = GObject.registerClass({
-    Signals: {
-        'submit': { param_types: [GObject.TYPE_STRING] },
-    },
-}, class PinPrompt extends St.BoxLayout {
-    _init() {
-        super._init({
+export namespace PinPrompt {
+    export interface SignalSignatures extends St.BoxLayout.SignalSignatures {
+        'submit': (pin: string) => void;
+    }
+}
+
+// Adds the custom 'submit' signal to the typed connect()/emit() overloads.
+export interface PinPrompt {
+    connect<K extends keyof PinPrompt.SignalSignatures>(
+        signal: K,
+        callback: GObject.SignalCallback<this, PinPrompt.SignalSignatures[K]>,
+    ): number;
+    emit<K extends keyof PinPrompt.SignalSignatures>(
+        signal: K,
+        ...args: GObject.GjsParameters<PinPrompt.SignalSignatures[K]>
+    ): void;
+}
+
+export class PinPrompt extends St.BoxLayout {
+    static {
+        GObject.registerClass({
+            Signals: {
+                'submit': { param_types: [GObject.TYPE_STRING] },
+            },
+        }, this);
+    }
+
+    // `declare` so no class-field initialisers are emitted on a GObject
+    // subclass; the constructor assigns all three.
+    private declare _label: St.Label;
+    private declare _entry: St.Entry;
+    private declare _message: St.Label;
+
+    constructor() {
+        super({
             style_class: 'privacy-lock-pin-box',
             style: 'background-color: rgba(0,0,0,0.75); border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; padding: 32px; spacing: 14px;',
             x_align: Clutter.ActorAlign.CENTER,
@@ -79,7 +110,7 @@ export const PinPrompt = GObject.registerClass({
         if ('orientation' in this)
             this.orientation = Clutter.Orientation.VERTICAL;
         else
-            this.vertical = true;
+            (this as unknown as { vertical: boolean }).vertical = true; // GNOME 46-47
 
         this._label = new St.Label({
             text: 'Enter PIN to unlock',
@@ -106,52 +137,58 @@ export const PinPrompt = GObject.registerClass({
         this.add_child(this._message);
     }
 
-    _onSubmit() {
+    private _onSubmit(): void {
         if (!this._entry.reactive)
             return;
         this.emit('submit', this._entry.get_text());
     }
 
-    focus() {
+    focus(): void {
         global.stage.set_key_focus(this._entry.clutter_text);
     }
 
-    clear() {
+    clear(): void {
         this._entry.set_text('');
     }
 
-    shake() {
+    shake(): void {
         const startX = this.translation_x;
         const offsets = [-14, 14, -10, 10, -6, 6, 0];
         let i = 0;
-        const step = () => {
+        const step = (): void => {
             if (i >= offsets.length) {
                 this.translation_x = startX;
                 return;
             }
-            this.ease({
+            // Keep the snake_case name. ease() finds the running transition
+            // by mapping "_" to "-", so the camelCase spelling the typings
+            // suggest would never match and the shake would not animate.
+            // Passing a variable rather than a literal skips TypeScript's
+            // excess-property check for that one key.
+            const params = {
                 translation_x: startX + offsets[i],
                 duration: 45,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: step,
-            });
+            };
+            this.ease(params);
             i++;
         };
         step();
     }
 
-    showError(text) {
+    showError(text: string): void {
         this._message.set_text(text);
         this._message.show();
     }
 
-    clearError() {
+    clearError(): void {
         this._message.set_text('');
         this._message.hide();
     }
 
-    setLocked(locked) {
+    setLocked(locked: boolean): void {
         this._entry.reactive = !locked;
         this._entry.can_focus = !locked;
     }
-});
+}
