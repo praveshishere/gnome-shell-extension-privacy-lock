@@ -129,13 +129,15 @@ export const PinPrompt = GObject.registerClass({
                 this.translation_x = startX;
                 return;
             }
+            // Advance first: with animations disabled, ease() calls
+            // onComplete before it returns.
+            const offset = offsets[i++];
             this.ease({
-                translation_x: startX + offsets[i],
+                translation_x: startX + offset,
                 duration: 45,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: step,
             });
-            i++;
         };
         step();
     }
