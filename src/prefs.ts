@@ -18,7 +18,7 @@ const CAVEAT_TEXT =
     'this tool only as a quick cover for short absences.';
 
 export default class PrivacyLockPreferences extends ExtensionPreferences {
-    fillPreferencesWindow(window) {
+    fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
 
@@ -29,9 +29,10 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
         page.add(this._buildCaveatGroup());
 
         window.add(page);
+        return Promise.resolve();
     }
 
-    _buildPinGroup(window) {
+    private _buildPinGroup(window: Adw.PreferencesWindow): Adw.PreferencesGroup {
         const group = new Adw.PreferencesGroup({ title: 'PIN' });
 
         const row = new Adw.ActionRow({
@@ -52,7 +53,7 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
         return group;
     }
 
-    _openPinDialog(window, row, button) {
+    private _openPinDialog(window: Adw.PreferencesWindow, row: Adw.ActionRow, button: Gtk.Button): void {
         const dialog = new Adw.MessageDialog({
             transient_for: window,
             heading: 'Set PIN',
@@ -89,7 +90,7 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
         dialog.present();
     }
 
-    _buildAppearanceGroup(settings) {
+    private _buildAppearanceGroup(settings: Gio.Settings): Adw.PreferencesGroup {
         const group = new Adw.PreferencesGroup({ title: 'Appearance' });
 
         const strength = new Adw.SpinRow({
@@ -133,7 +134,7 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
         return group;
     }
 
-    _buildBehaviorGroup(settings) {
+    private _buildBehaviorGroup(settings: Gio.Settings): Adw.PreferencesGroup {
         const group = new Adw.PreferencesGroup({ title: 'Auto-lock' });
 
         const spinRow = new Adw.SpinRow({
@@ -150,7 +151,7 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
         return group;
     }
 
-    _buildShortcutGroup(window, settings) {
+    private _buildShortcutGroup(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.PreferencesGroup {
         const group = new Adw.PreferencesGroup({ title: 'Keyboard shortcut' });
 
         const row = new Adw.ActionRow({ title: 'Lock now' });
@@ -159,7 +160,7 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
             disabled_text: 'Unset',
         });
 
-        const updateLabel = () => {
+        const updateLabel = (): void => {
             const [accel] = settings.get_strv('lock-keybinding');
             label.set_accelerator(accel ?? '');
         };
@@ -178,7 +179,11 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
         return group;
     }
 
-    _captureShortcut(window, settings, updateLabel) {
+    private _captureShortcut(
+        window: Adw.PreferencesWindow,
+        settings: Gio.Settings,
+        updateLabel: () => void,
+    ): void {
         const dialog = new Adw.MessageDialog({
             transient_for: window,
             heading: 'Set Shortcut',
@@ -188,9 +193,11 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
 
         const controller = new Gtk.EventControllerKey();
         controller.connect('key-pressed', (_ctrl, keyval, keycode, state) => {
+            // EVENT_STOP lives on Gdk in GTK 4; Gtk.EVENT_STOP is undefined,
+            // which returned a falsy value and let the key propagate.
             if (keyval === Gdk.KEY_Escape) {
                 dialog.destroy();
-                return Gtk.EVENT_STOP;
+                return Gdk.EVENT_STOP;
             }
 
             const mask = state & Gtk.accelerator_get_default_mod_mask();
@@ -200,14 +207,14 @@ export default class PrivacyLockPreferences extends ExtensionPreferences {
                 updateLabel();
                 dialog.destroy();
             }
-            return Gtk.EVENT_STOP;
+            return Gdk.EVENT_STOP;
         });
         dialog.add_controller(controller);
 
         dialog.present();
     }
 
-    _buildCaveatGroup() {
+    private _buildCaveatGroup(): Adw.PreferencesGroup {
         const group = new Adw.PreferencesGroup();
         const label = new Gtk.Label({
             label: CAVEAT_TEXT,
