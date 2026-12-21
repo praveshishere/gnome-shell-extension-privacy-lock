@@ -24,13 +24,16 @@ boundary, not a bug in this tool. **Keep GNOME's real lock screen (`Super+L`,
 PAM-backed) as your actual security boundary.** Use this extension only as a
 quick "looks busy, blocks fumbling" cover for short desk-away moments.
 
-It is also Wayland/GNOME-Shell-46-specific. It will not work under KDE,
+It is also Wayland/GNOME-Shell-specific (GNOME 46 to 51). It will not work under KDE,
 Sway, or other compositors, and has not been tested under an X11 GNOME
 session.
 
 ## Install
 
 ### From a release
+
+The v1.0.0 release only declares support for GNOME 46. On GNOME 47 or later,
+[install from source](#from-source) until a newer release is out.
 
 Download `privacy-lock@praveshishere.github.io.shell-extension.zip`
 from the [releases page](https://github.com/praveshishere/gnome-shell-extension-privacy-lock/releases),
